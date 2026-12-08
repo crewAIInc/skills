@@ -68,6 +68,16 @@ Building Flows on the current API: structured state and `state.id`, `@start`/`@l
 - A listener never fires, or fires twice
 - Persisting, resuming, or checkpointing a flow
 
+### build-conversational-agent
+
+Experimental conversational standalone Agents: `Agent(conversational=True)` with `handle_turn()` per user message, `chat()` and `chat(tui=True)`, streaming through `as_flow().stream_turn()`, the one-Agent-per-session rules, typed state (`state=`, hidden, read-only and caller-editable fields, `current_state()`), persisting sessions with `install_persistence`, tool approval with `tools_requiring_approval` and `from_pending().resume()`, and `crewai create agent` projects. Verified against crewai 1.15.50 with an offline stub LLM.
+
+**Use when:**
+- Building a chat assistant from one agent with tools, without writing a Flow
+- Keeping per-user state across turns, or pausing a tool call for the user's approval
+- Scaffolding or loading a `crewai create agent` project
+- Seeing "An Agent conversation belongs to one session" or "waiting for a tool call's approval"
+
 ### connect-tools-and-mcp
 
 Giving agents tools and MCP servers: custom `BaseTool` and `@tool`, which `crewai_tools` names really exist, caching and usage limits, `Agent(mcps=[...])` string and config forms, rewritten MCP tool names, `MCPServerAdapter`, timeouts, and what works once deployed.
@@ -116,6 +126,7 @@ Each skill loads on its own when a request matches its description. These prompt
 | `ask-docs` | "Where in the official CrewAI docs is the reference for the Crew class planning parameter, and is there an llms.txt I can point my editor at?" |
 | `check-crewai-api` | "My crew.py fails with: ImportError: cannot import name 'BaseTool' from 'crewai_tools'. Also I set memory_config on the Crew. What is wrong?" |
 | `build-flow` | "My Flow listener decorated @listen('summarize') on a method named summarize raises 'listen condition references the handler name'. How do I fix the router wiring?" |
+| `build-conversational-agent` | "I want a CrewAI chat assistant that is a single agent with tools and remembers each user's todo list between messages. Do I need a Flow?" |
 | `connect-tools-and-mcp` | "I passed mcps=['https://mcp.example.com/mcp'] to my Agent; the stdio version worked locally but after deploy the agent never calls the MCP tool. Why?" |
 | `test-crewai-project` | "How do I write pytest tests for my crew in CI without an OpenAI key? I keep getting ValueError: OPENAI_API_KEY is required." |
 | `deploy-to-amp` | "crewai deploy push says Online but the deployment still runs my old code. What does push actually upload?" |

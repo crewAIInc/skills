@@ -29,6 +29,7 @@ Old `docs.crewai.com/en/enterprise/...` links redirect to `docs-platform.crewai.
 - An error message that may be covered by a troubleshooting note or caveat in the docs
 - Less common features: telemetry, observability integrations, CLI commands, the tools library, AMP platform features
 - Experimental conversational Flows (`handle_turn()`, `ConversationConfig`, `RouterConfig`, tracing, streaming)
+- Experimental conversational Agents (`Agent(conversational=True)`) beyond what the build-conversational-agent skill covers
 
 **Use a sibling skill first** when it covers the topic. They hold curated guidance checked against crewai 1.15.x:
 
@@ -39,6 +40,7 @@ Old `docs.crewai.com/en/enterprise/...` links redirect to `docs-platform.crewai.
 | Task descriptions, `expected_output`, guardrails, structured output | design-task |
 | Current 1.15.x API versus remembered 0.x API | check-crewai-api |
 | Flow state, `@start` / `@listen` / `@router`, persistence | build-flow |
+| Chat assistant from one `Agent(conversational=True)`, typed state, tool approvals | build-conversational-agent |
 | Custom tools, `crewai_tools`, MCP servers for agents | connect-tools-and-mcp |
 | Testing crews and flows with pytest, `crewai test` | test-crewai-project |
 | Deploying to CrewAI AMP | deploy-to-amp |
@@ -87,7 +89,7 @@ Rules:
 
 `https://docs.crewai.com/llms-full.txt` is every page in one file (about 2 MB). Do not load it into context. Download it and search it (`curl -s ... | grep -n -A20 "restore_from_state_id"`) when the index does not point to the right page.
 
-For conversational Flows, go straight to `https://docs.crewai.com/en/guides/flows/conversational-flows.md`. Treat it as the source of truth for the conversational API (imported from `crewai.flow`; `crewai.experimental.conversational` is a deprecated alias of the same module), which may still change.
+For conversational Flows, go straight to `https://docs.crewai.com/en/guides/flows/conversational-flows.md`. Treat it as the source of truth for the conversational API (imported from `crewai.flow`; `crewai.experimental.conversational` is a deprecated alias of the same module), which may still change. For conversational standalone Agents, read the "Conversational Agents (Experimental)" section of `https://docs.crewai.com/en/concepts/agents.md` and `https://docs.crewai.com/en/guides/agents/standalone-agent-projects.md`. Their typed state and tool approval sections are only in 1.15.46 and later docs.
 
 ### Path C: GitHub source of the docs
 

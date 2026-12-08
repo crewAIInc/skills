@@ -366,6 +366,8 @@ print(path)   # /tmp/.../crewai_flow_xxxx/ticket_flow.html
 
 For multi-turn chat, import from `crewai.flow` (`ConversationConfig`, `ConversationState`, `RouterConfig`); `crewai.experimental.conversational` is a deprecated alias of the same module. Drive turns with `flow.handle_turn(message, session_id=...)`, not `kickoff(user_message=...)` (TypeError). There is no `ChatSession` class. Details and a tested example: [conversational-flows](references/conversational-flows.md).
 
+If every turn just goes to one agent with its tools, you do not need a Flow subclass: `Agent(conversational=True)` with `agent.handle_turn(message)` builds one for you (the **build-conversational-agent** skill).
+
 ---
 
 ## 11. Common mistakes
@@ -423,6 +425,7 @@ Public docs: https://docs.crewai.com/en/concepts/flows, https://docs.crewai.com/
 For related skills:
 
 - **getting-started** - choosing between a crew and a flow, project layout
+- **build-conversational-agent** - a chat assistant from one `Agent(conversational=True)`, no Flow subclass
 - **check-crewai-api** - current Agent/Task/Crew/LLM API vs remembered 0.x forms
 - **design-task** - task descriptions, structured output and guardrails for the crews a flow calls
 - **test-crewai-project** - running flows offline with a stub LLM and asserting on state
