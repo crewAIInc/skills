@@ -81,3 +81,17 @@ uv run python -c "import inspect, crewai.agent.conversation as m; print(inspect.
 | Tool calls kept across turns | `c3c60bf18` | 1.15.48 |
 | State tools only when a field is mutable | `61a0d1efe` | 1.15.49 |
 | Save state once per turn | `e35890dd0` | 1.15.50 |
+
+## Added after building the IT helpdesk example (crewai 1.15.51)
+
+Line numbers are from 1.15.51. On 1.15.51 the evaluator re-checked the `conversation.py` rows above (lines 390, 397, 408, 561), and they had not moved.
+
+| Claim | Source | Run |
+|---|---|---|
+| Only the exact `"approve"` approves (whitespace stripped, case-sensitive) | `crewai/agent/conversation.py:553` | `"Approve"` and `"ok"` declined the call |
+| `update_state` drops `None` values, so it cannot clear a field | `crewai/agent/conversation.py:287` | Offline test and a live run: the field stayed set |
+| Withheld tool results become `[Result withheld: ...]`; replies are not touched | `crewai/flow/conversational.py:228` | Live transcript: the stored result was the placeholder, and the reply still quoted the key |
+| `load_pending_feedback(flow_uuid)` returns `(state, PendingFeedbackContext)` or `None` | `crewai/flow/persistence/sqlite.py:439` | Restart test |
+| `from_pending()` with nothing waiting: `No pending feedback found for flow_id` | `crewai/flow/runtime/__init__.py:1320` | Test |
+| Console suppression switch | `crewai_core/printer.py:18` | An answer printed 0 panels inside `copy_context()` with the switch on |
+| Concurrent `resume("approve")` runs the tool twice without an external lock | no guard on the `from_pending`/`resume` path; the turn lock (`crewai/agent/conversation.py:390`) only wraps `handle_turn` | Two threads filed two tickets; with a per-session lock, one |
