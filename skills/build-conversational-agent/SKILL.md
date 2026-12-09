@@ -7,7 +7,7 @@ description: "Building experimental conversational standalone Agents on crewai 1
 
 A single `Agent` that keeps a chat session: one `handle_turn()` call per user message, history kept for you, no Flow to write.
 
-Verified against crewai 1.15.50 on 2026-12-08 with an offline stub LLM (every behavior below was run, not read).
+Verified against crewai 1.15.50 and 1.15.51 (2026-12-08/09) with an offline stub LLM, and used to build an IT helpdesk agent run live against `openai/gpt-6-luna`. Every behavior below was run, not read.
 Docs: <https://docs.crewai.com/en/concepts/agents#conversational-agents-experimental> and <https://docs.crewai.com/en/guides/agents/standalone-agent-projects>.
 **Experimental:** the docs say the contract may change before release. Run `crewai version` first and check the version gates:
 
@@ -19,6 +19,8 @@ Docs: <https://docs.crewai.com/en/concepts/agents#conversational-agents-experime
 | `tools_requiring_approval`, tool results kept across turns, `keep_across_turns` | 1.15.48 |
 
 On an older release these keyword arguments are not errors; they do nothing (see section 9). On a newer one, re-check with the `ask-docs` skill.
+
+`crewai version` reports the **global CLI**, which can be older than the crewai in the project. A global 1.15.39 CLI is too old for state and approvals, and the scaffold's dependency floor follows the CLI that wrote it (1.15.50 wrote `crewai>=1.15.50`). Upgrade the CLI (`uv tool upgrade crewai`) or scaffold with a newer one before `crewai create agent`. Check the project's own version with `uv run python -c "import crewai; print(crewai.__version__)"`.
 
 ---
 
@@ -122,13 +124,16 @@ def agent_for(session_id: str) -> Agent:
         return _agents[session_id]
 
 
-def on_message(session_id: str, text: str) -> str:
-    # Authorize the caller for session_id first: a session id names state, it is not a credential.
+def on_message(user_id: str, conversation_id: str, text: str) -> str:
+    # user_id comes from your auth. Building the session id from it means a caller can
+    # never open someone else's conversation by sending a guessed id.
+    session_id = f"{user_id}:{conversation_id}"
     return agent_for(session_id).handle_turn(text, session_id=session_id).raw
 ```
 
 - Overlapping messages on one session raise `RuntimeError`. Queue them, or return 409 and let the client retry.
 - History lives in that Agent object. Evicting the Agent, restarting the process or running several workers loses it, unless the session is persisted (next section).
+- With `tools_requiring_approval`, `handle_turn()` can return a `HumanFeedbackPending`, which has no `.raw`. Handling that safely needs a per-session lock that covers answers as well as messages (section 6). [references/serving-sessions.md](references/serving-sessions.md) has a tested session manager that does all of it.
 
 ---
 
@@ -212,6 +217,9 @@ What happens on each turn:
 - The agent gets the visible fields, one line per path (`/todos/0: {...}`, `/plan_tier: "pro"  (read-only)`), in an `<application_data>` message placed just before the newest user message. That message is rebuilt every turn and never saved to `state.messages`.
 - The agent gets two tools: `update_state` (replace whole fields) and `patch_state` (add, replace or remove at a path such as `/todos/0/done`, or `/todos/-` to append). When every field is hidden or read-only, it gets neither tool.
 - Every change is validated against your model. A rejected change returns `Not updated: <reason>` to the agent.
+- **`update_state` ignores `null`**, so it cannot clear a field. To clear one, the agent must call `patch_state` with `{"op": "replace", "path": "/ticket_draft", "value_json": "null"}`. Live, the model tried `update_state` and the field stayed set until the backstory spelled out the `patch_state` call.
+- `update_state` only takes the fields the agent may change. A hidden or read-only field passed to it is dropped and the call still reports `"updated": true`. `patch_state` on one returns `Not updated: /department is read-only...` or, for a hidden field, `Not updated: there is no /employee_id in the state.`
+- `value_json` is JSON text, so a string needs its own quotes (`"\"reconnected VPN\""`). Models sometimes send a bare string, get `Not updated: ... not valid JSON`, and retry.
 
 Construction errors (pydantic `ValidationError`, a `ValueError` subclass):
 
@@ -246,6 +254,7 @@ Changing the copy changes nothing. Outside a turn of a stateful conversational A
 - Keep identity and permissions (`user_id`, `groups`) hidden or read-only, and set them **from your server on every turn**. They need `external_editable_state` for that, so they are also writable by whoever can call the turn. Never pass identity from a browser.
 - Hidden is not secret. State is saved and appears in traces, and callers get hidden fields. Keep secrets out of state.
 - Hiding has a cost: the agent cannot correct a user's false claim about a hidden field.
+- **Don't return the saved state to clients as is.** `persistence.load_state(session_id)` and `as_flow().state` also hold the conversation's internals: `messages`, `answered_tool_calls` (tool results from the current approval), `current_user_message`, `events` and more, plus your hidden fields. Copy out only your own model's client-facing fields.
 
 ---
 
@@ -283,14 +292,32 @@ if isinstance(result, HumanFeedbackPending):
     result = resumed.resume("approve")    # LiteAgentOutput: the tool ran once, the agent replied
 ```
 
+That snippet is right for one person at a terminal. A server needs more: see "Serving approvals" below.
+
 - Nothing runs when the agent calls a listed tool. The turn returns `HumanFeedbackPending`, and the pending call is saved (approvals turn persistence on, even without `state=`).
 - **Resume with `type(agent.as_flow()).from_pending(session_id).resume(answer)`.** `agent.as_flow().resume(...)` raises `ValueError: No pending feedback context. Use from_pending() to restore a paused flow.` If you installed a store, pass it: `from_pending(session_id, DB)`.
 - Answers: `"approve"` runs the saved call (never one sent with a message). `"reject"` runs nothing. Any other text runs nothing, and the agent gets those words as the user's message, so it can propose a changed call, which asks again.
+- **Only the exact string `"approve"` approves** (surrounding whitespace is stripped; it is case-sensitive). `"Approve"`, `"yes"` and `"ok"` are free text: the call is declined. Map your UI's buttons or words to `"approve"` / `"reject"` yourself.
+- After a free-text answer, the model may ask "Shall I submit it?" in plain text instead of calling the tool again with the change, so nothing waits for approval and nothing runs. Live, this happened until the backstory said: "If they answer with changes, apply them and call the tool again right away with the new arguments; they will be asked again. Do not ask for confirmation in text."
 - A new `handle_turn()` on that session while a call waits raises `RuntimeError: This conversation is waiting for a tool call's approval; answer it with resume() before sending another message`. **That includes a new process**: a pending call left in the default store blocks the session id until someone answers it.
 - After `resume()`, keep using `agent.handle_turn(...)`. The next turn restores the approved reply from the store. The Agent's own `as_flow().state` is stale until then.
 - List **every** tool that changes something. When the model asks for several tools at once, the calls before the first listed tool already ran, and a reject does not undo them.
 - Outside a conversation turn (one-shot `kickoff()`, an agent in a Crew or a Flow step), a listed tool never runs. The agent sees `crm_log_meeting needs a person's approval, which this run can't ask for, so it did not run.`
 - This is not `@human_feedback` review. Only the person in the conversation answers it, and on AMP it creates no review-queue entry.
+- `resume()` with nothing waiting raises `ValueError: No pending feedback found for flow_id: <session_id>`. To check, or to show a waiting call again after a restart: `loaded = store.load_pending_feedback(session_id)`, which returns `None` or `(state, context)`, and the call is `loaded[1].method_output`.
+- `resume()` prints crewai's console panels (the Flow, plus the agent's role and backstory). `handle_turn()` hides them unless `verbose=True`, but `resume()` doesn't. Run it in `context = contextvars.copy_context(); context.run(set_suppress_console_output, True); context.run(resumed.resume, answer)`, with `from crewai_core.printer import set_suppress_console_output`.
+
+### Serving approvals
+
+The Agent's turn lock does not cover `from_pending(...).resume(...)`, which runs on a separate Flow instance. On a server this causes three bugs, each reproduced with the stub LLM:
+
+| Bug | What happened | Guard |
+|---|---|---|
+| Double approve | Two concurrent `resume("approve")` calls (a double-click, a client retry) both loaded the pending call before either cleared it, and the tool ran twice: two tickets filed | One lock per session around `resume()` and `handle_turn()`; check `load_pending_feedback()` inside it |
+| Message during an answer | A `handle_turn()` that arrived while a `resume()` ran was not blocked. The last write won, and the approved reply vanished from the saved history while its side effect stayed | The same per-session lock |
+| Stale approval | The user answered call A with changes, the agent proposed call B, and a late "approve" meant for A approved B, which the user never saw | Send back the call that was shown with the answer, and resume only if it equals `loaded[1].method_output` |
+
+The lock is per process. With several workers, route each session to one worker or use a shared lock. [references/serving-sessions.md](references/serving-sessions.md) has a tested session manager with all three guards.
 
 ---
 
@@ -306,6 +333,8 @@ class LookupCustomer(BaseTool):
     description: str = "Fetch a customer's record."
     keep_across_turns: bool = False
 ```
+
+The stored tool result becomes `[Result withheld: this tool's output is not kept across turns.]`. **This does not cover the agent's reply.** If the agent quoted the value ("Your license key is JB-ENG-..."), that reply stays in `state.messages`, the store and every later prompt. When the value must not persist, have the tool deliver it out of band (email, a one-time link) and return only a confirmation.
 
 ---
 
@@ -407,6 +436,12 @@ uv run python -c "from crewai import Agent; print({f: f in Agent.model_fields fo
 | `as_flow().persistence = store` | `as_flow().install_persistence(store)` |
 | Expecting a stateless agent to survive a restart | Declare `state=` (an empty model works) and install a store |
 | `agent.as_flow().resume("approve")` after a pause | `type(agent.as_flow()).from_pending(session_id).resume("approve")` |
+| Calling `.raw` on every `handle_turn()` result | With approvals it can be `HumanFeedbackPending`; check for it first |
+| Passing the user's "yes" / "Approve" straight to `resume()` | Only the exact `"approve"` approves; normalize answers |
+| `resume()` with no lock, or no check of which call is waiting | One lock per session around answers and messages; resume only the call the user saw |
+| `update_state(field=None)` to clear a field | `patch_state` replace with `value_json` `"null"` |
+| Returning `load_state()` to the client | Copy out your own client-facing fields |
+| `keep_across_turns=False` for a secret the agent then repeats in its reply | Deliver the secret out of band; the reply is kept |
 | Listing only the "dangerous" tool for approval | List every tool that changes something |
 | `user_id` in an agent-writable field, or sent from the browser | Hidden or read-only, set by your server every turn |
 | Secrets in state | State is saved and traced; keep secrets in tools and env |
@@ -416,6 +451,7 @@ uv run python -c "from crewai import Agent; print({f: f in Agent.model_fields fo
 
 ## References
 
+- [Serving sessions](references/serving-sessions.md) - a tested multi-user session manager: one Agent per session, persistence, per-session locking, approvals bound to the call shown, typed errors
 - [Agent projects](references/agent-projects.md) - `crewai create agent` layout, JSON/YAML/Python definitions, tools and skills, `load_agent_project`, deploy and the managed chat endpoints
 - [Source receipts](references/source-receipts.md) - the crewai 1.15.50 source behind each claim, for re-checking after an upgrade
 

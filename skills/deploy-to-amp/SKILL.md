@@ -1,11 +1,11 @@
 ---
 name: deploy-to-amp
-description: "Getting a CrewAI crew or flow onto CrewAI AMP: the project shape the build expects (uv.lock, [tool.crewai] type, src/<pkg>/ entry points, a real Flow subclass, absolute imports, a self-contained root), `crewai deploy validate`, the three deploy paths (CLI create/push, GitHub, ZIP upload) and what each one actually uploads, env vars per deployment and what the CLI re-sends from .env, provider keys and extras, and machine-wide org selection. Use when running `crewai deploy create` / `crewai deploy push` / `crewai deploy validate`, when a deploy says Online but runs old code, old env values or lost a key, or when pasting errors like `missing_lockfile`, `Crew class annotated with @CrewBase not found`, `No Flow subclass found`, `Expected to find at least one of these files: uv.lock or poetry.lock`, `OPENAI_API_KEY is required`, `Anthropic native provider not available`, `deployment_not_found`, `git_clone_failure`, `Automation error, fix the code and deploy again`, or `pyproject.toml not found`."
+description: "Getting a CrewAI crew, flow or standalone agent onto CrewAI AMP: the project shape the build expects (uv.lock, [tool.crewai] type = crew/flow/agent, definition and only-include for agent.json/agent.yaml, src/<pkg>/ entry points, a real Flow subclass, absolute imports, a self-contained root), `crewai deploy validate`, the three deploy paths (CLI create/push, GitHub, ZIP upload) and what each one actually uploads, env vars per deployment and what the CLI re-sends from .env, provider keys and extras, and machine-wide org selection. Use when running `crewai deploy create` / `crewai deploy push` / `crewai deploy validate`, when a deploy says Online but runs old code, old env values or lost a key, or when pasting errors like `invalid_agent_definition`, `Multiple agent definitions found`, `must export agent = Agent(...)`, `unsupported field(s)`, `missing_lockfile`, `Crew class annotated with @CrewBase not found`, `No Flow subclass found`, `Expected to find at least one of these files: uv.lock or poetry.lock`, `OPENAI_API_KEY is required`, `Anthropic native provider not available`, `deployment_not_found`, `git_clone_failure`, `Automation error, fix the code and deploy again`, or `pyproject.toml not found`."
 ---
 
 # Deploy to CrewAI AMP
 
-Ship a crew or flow to AMP without burning deploys on project-shape errors, stale code, stale env values, or the wrong org.
+Ship a crew, flow or standalone agent to AMP without burning deploys on project-shape errors, stale code, stale env values, or the wrong org.
 
 Verified against crewai 1.15.22 and 1.15.23 on 2026-10-01.
 Live-tested on CrewAI AMP and real LLMs on 2026-10-01.
@@ -96,6 +96,24 @@ from importlib.resources import files
 
 rules = files("research_crew").joinpath("data/rules.json").read_text()
 ```
+
+### Standalone agent projects (`type = "agent"`)
+
+A project made by `crewai create agent` defines one Agent and has no `crew.py` or `main.py`. Checked locally on crewai 1.15.51; no AMP deployment was made for this:
+
+| Format | `[tool.crewai]` | Ships |
+|---|---|---|
+| JSON | `type = "agent"`, `definition = "agent.json"` | `[tool.hatch.build.targets.wheel] only-include = ["agent.json", "tools", "skills"]` |
+| YAML | `type = "agent"`, `definition = "agent.yaml"` | `only-include = ["agent.yaml", "tools", "skills"]` |
+| Python | `type = "agent"` | `src/<pkg>/agent.py` exporting `agent = Agent(...)`, with `tools/` and `skills/` beside it |
+
+- Run `crewai install` before validating. Without a venv, the agent import check (`uv run --no-sync`) fails with `No module named 'crewai_core'`.
+- `invalid_agent_definition` means the definition is outside the project, has another suffix, or is ambiguous (`Multiple agent definitions found: agent.json, agent.yaml`).
+- The wrong `type` on an agent project gives crew or flow errors that never mention agents: `Cannot find agents/ directory` (`crew`), `Missing src/ directory` (`flow`, or no type).
+- **For JSON and YAML, validate checks field names and tool references, not values.** `"max_iter": "lots"` passed validate and failed at load. Also run `uv run python -c "from crewai.project import load_agent_project; load_agent_project('.')"` before deploying.
+- `deploy create` / `push`, the ZIP rules and env vars are the same as for crews (sections 3-4). Chat endpoints and tool approvals on AMP are in the reference.
+
+Details, every validate result, ZIP contents, the post-deploy chat API (from the docs) and a checklist: [references/agent-projects.md](references/agent-projects.md).
 
 When validate says `@CrewBase not found` or `No Flow subclass found` and the class is clearly there, the loader swallowed the real error. Reproduce it with a traceback:
 
@@ -198,6 +216,8 @@ The CLI keeps one selected org per OS user in `~/.config/crewai/settings.json`, 
 | Validate passed on the second run although you never ran `uv lock` | Validate's import check ran `uv run`, which created `uv.lock` | Commit the new `uv.lock` (a Git-based build only sees committed files) |
 | `Crew class annotated with @CrewBase not found` with the decorator present | Relative import, missing provider extra, or any import error in `crew.py` | Run the diagnostic commands in section 2 to see the real error |
 | `No Flow subclass found in the module` | No Flow class, Flow needs constructor args, or `type = "flow"` on a crew | Add a no-arg Flow subclass; fix `type` |
+| `Cannot find agents/ directory` or `Missing src/ directory` on a project with `agent.json` | `type` is `"crew"`, `"flow"` or missing on a standalone agent project | `type = "agent"` |
+| Agent project validates, then fails at runtime | JSON/YAML values are not checked by validate | Run `load_agent_project('.')` locally before deploying |
 | `ImportError` on AMP for code that works locally | Imports from outside the project root | Move it under `src/<pkg>/` or make it a dependency |
 | `Anthropic native provider not available` | Extra missing from `pyproject.toml` | `uv add "crewai[anthropic]"` |
 | `ValueError: OPENAI_API_KEY is required` at kickoff | Agent without `llm=` or OpenAI model and no key on the deployment | Set `llm=` explicitly; add the key as a deployment env var |
@@ -216,6 +236,7 @@ The CLI keeps one selected org per OS user in `~/.config/crewai/settings.json`, 
 - [ ] Provider extras (`crewai[anthropic]`, ...) added with `uv add`; `uv lock` run after the last `pyproject.toml` edit
 - [ ] `uv.lock` committed
 - [ ] `crewai deploy validate` exits 0
+- [ ] Agent projects: `type = "agent"`, one definition file, and `load_agent_project('.')` builds the agent locally
 - [ ] Git-based: changes committed and pushed, and AMP can access the repo. ZIP-based: no `origin` added since create; run outputs and scratch files ignored
 - [ ] `.env` holds exactly this deployment's complete key set with bare values - or is moved aside so nothing is sent
 - [ ] Provider and tool keys set as the deployment's env vars in the dashboard
@@ -227,12 +248,14 @@ The CLI keeps one selected org per OS user in `~/.config/crewai/settings.json`, 
 ## References
 
 - [What gets uploaded](references/what-gets-uploaded.md) - per-path matrix, ZIP include/exclude rules, env-var handling, and a script to list what a ZIP deploy would contain
+- [Agent projects](references/agent-projects.md) - `type = "agent"` markings per format, what validate catches and misses, ZIP contents, chat endpoints and approvals after deploy
 - [Validate checks](references/validate-checks.md) - every `crewai deploy validate` check, its code and severity, and what it cannot catch
 - Public docs: [Prepare for Deployment](https://docs-platform.crewai.com/platform/en/guides/prepare-for-deployment), [Deploy to AMP](https://docs-platform.crewai.com/platform/en/guides/deploy-to-amp), [Automations](https://docs-platform.crewai.com/platform/en/features/automations), [Monorepo Deployments](https://docs-platform.crewai.com/platform/en/guides/monorepo-deployments), [CLI](https://docs.crewai.com/en/concepts/cli)
 
 For related skills:
 
 - **call-deployed-crew** - `/inputs`, `/kickoff`, `/status` once the deployment is Online
+- **build-conversational-agent** - building the standalone agent itself: sessions, typed state, tool approvals
 - **test-crewai-project** - offline stub LLM so `crewai run` and validate work without keys
 - **check-crewai-api** - current `LLM` model strings, default model, structured output
 - **build-flow** - Flow state, routers, persistence
