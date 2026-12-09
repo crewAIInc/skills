@@ -345,6 +345,8 @@ Design implications:
 - Return the user-visible reply from the handler (or call `self.append_assistant_message(reply)`) so the next turn has the assistant context.
 - Do not make a "chat agent" with every tool. Route first, then invoke a focused agent for the selected route.
 
+When there is nothing to route (one agent, one tool surface, every turn), use a conversational Agent instead: `Agent(conversational=True)` and `agent.handle_turn(message)`. It keeps history, can hold typed state, and can pause listed tools for the user's approval. See the **build-conversational-agent** skill.
+
 ---
 
 ## 5. Specialist vs Generalist Agents
@@ -427,6 +429,7 @@ For related skills:
 - **check-crewai-api** - current imports, parameters, defaults and provider extras
 - **connect-tools-and-mcp** - custom tools, real `crewai_tools` names, caching, MCP servers
 - **build-flow** - Flow state, routing, persistence, conversational flows
+- **build-conversational-agent** - `Agent(conversational=True)` chat sessions, typed state, tool approvals
 - **getting-started** - project scaffolding, choosing the right abstraction
 - **design-task** — task description/expected_output best practices, guardrails, structured output, dependencies
 - **test-crewai-project** - testing agents and crews offline with a stub LLM

@@ -34,7 +34,7 @@ This is **not optional**. Even if you only need one crew, even if you know the f
 
 ## 1. Choosing the Right Abstraction
 
-crewAI has five common abstraction choices. Pick the simplest one that fits your need:
+crewAI has six common abstraction choices. Pick the simplest one that fits your need:
 
 | Level | When to Use | Overhead | Example |
 |---|---|---|---|
@@ -42,6 +42,7 @@ crewAI has five common abstraction choices. Pick the simplest one that fits your
 | `Agent.kickoff()` | One agent with tools and reasoning, no multi-agent coordination | Low | Research a topic with web search |
 | `Crew.kickoff()` | Multiple agents collaborating on related tasks | Medium | Research + write + review pipeline |
 | `Flow` wrapping crews/agents/LLM calls | Production app with state, routing, conditionals, error handling | Full | Multi-step workflow with branching logic |
+| Conversational `Agent` | Multi-turn chat with one agent and its tools, no routing; `Agent(conversational=True)` + `handle_turn()` | Low + experimental | Desk assistant with typed state and tool approvals |
 | Conversational `Flow` | Multi-turn chat where each user line re-runs a Flow with the same session id | Full + experimental | Support assistant with routed chat, research, and escalation turns |
 
 ### Decision Flowchart
@@ -58,12 +59,15 @@ Do you need tools or multi-step reasoning?
                 └── Yes → Flow + Crew(s)
 
 Do users send multiple chat messages in one session?
-└── Yes → Conversational Flow with handle_turn(message, session_id=...)
+└── Yes
+    └── Does each turn need routing, several agents, or deterministic handlers?
+        ├── No  → Conversational Agent: Agent(conversational=True).handle_turn(message)
+        └── Yes → Conversational Flow with handle_turn(message, session_id=...)
 ```
 
 **Rule of thumb:** For any production application, **always start with a Flow**. You can embed `LLM.call()`, `Agent.kickoff()`, or `Crew.kickoff()` inside Flow steps. This gives you state management, error handling, and room to grow.
 
-For chat applications, start with a conversational `Flow` rather than trying to make `Crew.kickoff()` or `Flow.kickoff()` act like a chat loop: call `flow.handle_turn(message, session_id=...)` for every user line, or `flow.chat()` for a local terminal REPL. Official guide: <https://docs.crewai.com/en/guides/flows/conversational-flows>.
+For chat applications, start with a conversational `Flow` rather than trying to make `Crew.kickoff()` or `Flow.kickoff()` act like a chat loop: call `flow.handle_turn(message, session_id=...)` for every user line, or `flow.chat()` for a local terminal REPL. Official guide: <https://docs.crewai.com/en/guides/flows/conversational-flows>. When the chat is one agent with tools and no routing, skip the Flow: `Agent(conversational=True)` and `agent.handle_turn(message)` (the **build-conversational-agent** skill).
 
 ---
 
@@ -457,6 +461,7 @@ For deeper dives into specific topics, see:
 
 For related skills:
 
+- **build-conversational-agent** - one `Agent(conversational=True)` as a chat assistant: sessions, typed state, tool approvals, `crewai create agent`
 - **build-flow** - full Flow API: state rules, routers, `or_`/`and_`, `@persist`, checkpoints, `@human_feedback`, `plot()`
 - **check-crewai-api** - current Agent/Task/Crew/LLM API vs remembered 0.x forms
 - **connect-tools-and-mcp** - custom tools, which `crewai_tools` names exist, `mcps=[...]` forms and timeouts
