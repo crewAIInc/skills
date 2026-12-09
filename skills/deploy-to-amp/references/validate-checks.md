@@ -48,6 +48,8 @@ The import check runs `uv run python ...` in the project, so it uses the project
 
 ## 2. JSON-first crew projects
 
+For `type = "agent"` (crewai 1.15.51, ran): pyproject and lockfile checks, then `invalid_agent_definition` (ERROR, "Cannot resolve the standalone agent definition": outside the project, unsupported suffix, or several candidate files), then `hatch_wheel_target_missing`, then the import check, env-var hints and the version check. The import check runs `uv run --no-sync`, so run `crewai install` first. JSON/YAML definitions get `validate_agent_definition()` (field names, tool references) and Python definitions are imported with `load_agent_project()`. Its failures surface as `import_failed` with `JSONProjectValidationError` or the Python exception. Field values are not checked. Details: [agent-projects.md](agent-projects.md).
+
 When `[tool.crewai]` has `type = "crew"` and a `definition` (for example `crew.jsonc`), validate runs a JSON suite instead: pyproject and lockfile checks, `invalid_crew_definition`, `missing_agents_dir`, `invalid_crew_json`, `json_validation_environment_failed`, `env_vars_not_in_dotenv`, and the crewai pin check.
 
 ---

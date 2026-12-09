@@ -145,7 +145,7 @@ one_off = load_agent_project("./support_agent").kickoff("What are the support ho
 crewai deploy validate
 ```
 
-For JSON and YAML, validation checks fields, Python-reference syntax and tool declarations without running project code. A Python entrypoint is imported, so it runs. Validation never runs a kickoff. The archive includes the definition, tools, skills and `uv.lock`, and leaves out `.env` and `.venv`. Deployment itself follows the `deploy-to-amp` skill.
+Run `crewai install` first: the agent import check uses `uv run --no-sync` and fails with `No module named 'crewai_core'` without a venv. For JSON and YAML, validation checks field names and tool references without running project code, **but not field values** (`"max_iter": "lots"` passed validate and failed at load), so also run `load_agent_project('.')` locally. A Python entrypoint is imported, so it runs. Validation never runs a kickoff. The archive includes the definition, tools, skills and `uv.lock`, and leaves out `.env` and `.venv`. Deployment, every validate result and the ZIP contents: the **deploy-to-amp** skill, `references/agent-projects.md`.
 
 A managed deployment (with the compatible preview runtime) accepts:
 

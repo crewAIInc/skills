@@ -98,12 +98,13 @@ Deterministic, offline testing of crews and flows with pytest, using a stub `Bas
 
 ### deploy-to-amp
 
-Getting a crew or flow onto CrewAI AMP: the project shape the build expects, `crewai deploy validate`, the three deploy paths (CLI, GitHub, ZIP upload) and what each one actually uploads, environment variables per deployment, provider keys and extras, and machine-wide org selection.
+Getting a crew, flow or standalone agent (`type = "agent"`) onto CrewAI AMP: the project shape the build expects, `crewai deploy validate`, the three deploy paths (CLI, GitHub, ZIP upload) and what each one actually uploads, environment variables per deployment, provider keys and extras, and machine-wide org selection.
 
 **Use when:**
 - Running `crewai deploy create`, `push`, or `validate`
 - A deployment is Online but runs old code or old environment values
 - A build fails on project shape, lockfile, or entry points
+- Deploying a `crewai create agent` project, or `invalid_agent_definition` appears
 
 ### call-deployed-crew
 
