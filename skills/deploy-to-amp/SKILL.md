@@ -224,6 +224,8 @@ The CLI keeps one selected org per OS user in `~/.config/crewai/settings.json`, 
 | `deployment_not_found` on push, status or logs | Wrong org selected, or `[project].name` no longer matches the deployment | `crewai org current`, then `crewai org switch <org-id>`; or pass `--uuid` |
 | `Error: pyproject.toml not found.` from any `crewai deploy` subcommand | Run outside a project dir | `cd` to the project root |
 | Deployment from a monorepo subfolder fails to find the project | Only the repo or ZIP root is used by default | Set the working directory in the dashboard |
+| Build fails resolving `fastapi`, `starlette` or `opentelemetry-*` although the project builds locally | The project pins a version the AMP runtime also pins differently (observed Dec 2026 on 1.15.50: fastapi below 0.136, an OpenTelemetry 1.45 series) | Read the build log in `crewai deploy logs`; loosen or drop your pin on the conflicting package. Keep a web server you only use locally in a dependency group that is not deployed |
+| The upload carries a `frontend/`, `node_modules/`, local data or test fixtures | The project root holds more than the crew or flow (a chat UI, sample data) | Deploy from a clean copy built by a script: only `pyproject.toml`, `uv.lock`, `src/<pkg>/` and what the code reads at runtime. Check data files for local paths and customer data before they leave the machine |
 
 ---
 
@@ -242,6 +244,7 @@ The CLI keeps one selected org per OS user in `~/.config/crewai/settings.json`, 
 - [ ] Provider and tool keys set as the deployment's env vars in the dashboard
 - [ ] Push output showed `Uploading project ZIP...` (ZIP) - and was not pasted anywhere (it contains the bearer token)
 - [ ] After Online, one cheap kickoff returned the expected output
+- [ ] Conversational flow: one real turn through `/chat/start` and `/chat/{id}/message` returned the expected reply (see **build-chat-frontend**)
 
 ---
 
@@ -261,3 +264,6 @@ For related skills:
 - **build-flow** - Flow state, routers, persistence
 - **connect-tools-and-mcp** - which tool and MCP transports work on a hosted deployment
 - **ask-docs** - query the live docs for anything not covered here
+- **build-chat-frontend** - a web chat in front of a deployed conversational flow (AMP chat API)
+- **evaluate-agent-app** - `crewai eval`, including `--models` comparisons on a deployment
+- **publish-to-amp-org** - publishing tools and skills to the same org, and A2A agent cards

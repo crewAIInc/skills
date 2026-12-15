@@ -274,3 +274,4 @@ For related skills:
 - **design-task** - writing task text with `{placeholders}`
 - **test-crewai-project** - running crews offline with a stub LLM to test inputs and prompts
 - **ask-docs** - query the live docs when a field here looks out of date
+- **build-chat-frontend** - a conversational flow uses the `/chat/*` endpoints, not `/kickoff`: sessions, streaming, pause and resume from your own backend

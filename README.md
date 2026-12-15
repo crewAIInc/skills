@@ -115,9 +115,46 @@ Calling a deployed crew or flow over HTTP: the token and URL, `GET /inputs`, `PO
 - A kickoff returns `422 "Missing inputs: ..."`, or a status poll never ends or says `NOT FOUND`
 - One run's prompt shows another run's data
 
+### build-chat-frontend
+
+A web chat in front of a conversational Flow or Agent with the [AG-UI](https://docs.ag-ui.com) protocol: translating `Flow.stream_turn()` frames into AG-UI events over SSE, a FastAPI `/agent` endpoint, human approval as an AG-UI interrupt backed by `@human_feedback`, and a backend gateway that drives a flow deployed on CrewAI AMP through its `/chat/*` API. Ships a tested bridge and endpoint.
+
+**Use when:**
+- Building a React or other web chat for a crew or flow, or wiring AG-UI / CopilotKit to CrewAI
+- Adding an approve/reject card in the middle of a run
+- Calling a deployed conversational flow from your own app
+- Tokens never stream, the answer shows twice, or an approval hangs
+
+### govern-agent-actions
+
+Deterministic controls around what an agent may do, with evidence: a safety gate that blocks dangerous requests before any model runs and audits them, refusing tool calls per role with crewai's before-tool-call hooks, keeping write tools away from agents, staging writes for approval, a grounding check for every number and identifier, and a policy register whose enforced rows must cite a real test.
+
+**Use when:**
+- An agent sits near money, records, equipment or credentials
+- A security or governance review asks how the agent is controlled
+- An agent invents part numbers, prices or ids
+
+### evaluate-agent-app
+
+`crewai eval` (goal gate, grades, `eval.jsonc`, CI exit codes, `--models` comparisons on a deployment) plus a scenario loop that drives the whole app through its real endpoint with must / must-not terms, expected tools, a write budget for injections, grounding and latency targets, and repeated runs per model configuration.
+
+**Use when:**
+- Deciding whether an agent is ready for a demo or release
+- After changing a prompt, tool, model or flow step
+- Choosing between models, or gating CI on evals
+
+### publish-to-amp-org
+
+Sharing reusable pieces through an AMP organization and exposing agents to other systems: `crewai skill publish` and attaching org skills, `crewai tool publish` and installing private tools, loading Agent Repository agents, and exposing a crew or agent over A2A with explicit agent-card skills and authentication.
+
+**Use when:**
+- Publishing a tool, skill or agent for teammates
+- `crewai skill publish` says "must include a 'version' field", or `crewai tool publish` finds no tools
+- Setting up A2A agent cards
+
 ## Example prompts
 
-Each skill loads on its own when a request matches its description. These prompts each triggered the intended skill in a fresh install:
+Each skill loads on its own when a request matches its description. These prompts each triggered the intended skill in a fresh install (the four rows added in 1.3.0, `build-chat-frontend` to `publish-to-amp-org`, have not had that check yet):
 
 | Skill | Try asking |
 |---|---|
@@ -132,6 +169,10 @@ Each skill loads on its own when a request matches its description. These prompt
 | `test-crewai-project` | "How do I write pytest tests for my crew in CI without an OpenAI key? I keep getting ValueError: OPENAI_API_KEY is required." |
 | `deploy-to-amp` | "crewai deploy push says Online but the deployment still runs my old code. What does push actually upload?" |
 | `call-deployed-crew` | "I'm calling my deployed crew's /kickoff endpoint with {'topic': 'AI'} and get 422. What should the body be and how do I poll the result?" |
+| `build-chat-frontend` | "I have a conversational CrewAI flow. How do I stream it to a React chat with AG-UI, with an approve/reject card before it places an order?" |
+| `govern-agent-actions` | "Our CrewAI agent can cancel orders. How do I make sure a viewer can never trigger that, whatever they type, and prove it to our security team?" |
+| `evaluate-agent-app` | "How do I check my CrewAI chat app is ready for a demo: correct answers, under 25 seconds, no invented numbers, and prompt injections can't cause a write?" |
+| `publish-to-amp-org` | "crewai skill publish says my SKILL.md must include a version field, but it has version: 1.0.0. Also, how do I share my tools with my team on AMP?" |
 
 Every skill names the crewai release it was verified against. If `crewai version` reports a different major or minor version, the skill tells the assistant to re-check version-sensitive details with `ask-docs`.
 
