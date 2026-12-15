@@ -205,3 +205,8 @@ Other agents: add `https://docs.crewai.com/mcp` as a remote (streamable HTTP) MC
 - **test-crewai-project** - deterministic pytest testing of crews and flows
 - **deploy-to-amp** - getting a crew or flow onto CrewAI AMP
 - **call-deployed-crew** - calling a deployed crew over HTTP
+- **build-conversational-agent** - one conversational Agent with sessions, state and tool approval
+- **build-chat-frontend** - AG-UI web chat for a flow, local or deployed
+- **govern-agent-actions** - safety gate, tool hooks, grounding, policy register
+- **evaluate-agent-app** - `crewai eval` and scenario loops
+- **publish-to-amp-org** - publishing skills and tools, A2A agent cards

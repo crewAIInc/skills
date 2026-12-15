@@ -431,4 +431,6 @@ For related skills:
 - **test-crewai-project** - running flows offline with a stub LLM and asserting on state
 - **deploy-to-amp** - project shape and entry points the hosted build expects for `type = "flow"`
 - **call-deployed-crew** - kicking off a deployed flow over HTTP
+- **build-chat-frontend** - streaming `stream_turn()` to a web UI over AG-UI, approvals as interrupts
+- **govern-agent-actions** - gates before routing, tool hooks, staging writes behind `@human_feedback`
 - **ask-docs** - query the live docs when a row here does not match your version
